@@ -213,7 +213,7 @@ function renderDayOverview(){
  panel.innerHTML=`<div class="obs-day-overview-heading"><b>Objetivos · Semana ${currentWeek}</b><span>${exercises.length} ${exercises.length===1?'ejercicio':'ejercicios'} · ${exercises.reduce((n,e)=>n+(planOf(e).sets?.length||0),0)} series</span></div>${exercises.length?exercises.map(goalRow).join(''):'<p class="obs-day-empty">Todavía no hay ejercicios planificados para este día.</p>'}`;
 }
 
-function render(){if($('effortScale'))$('effortScale').value=effortScale();model.weeks.sort((a,b)=>a.number-b.number);$('week').innerHTML=model.weeks.map(w=>`<option value="${w.number}">Semana ${w.number}</option>`).join('');$('week').value=currentWeek;$('bigWeek').textContent=String(currentWeek).padStart(2,'0');$('days').innerHTML=week().days.map(d=>{const done=d.exercises.length>0&&d.exercises.every(completed);return `<button class="day ${d.number===currentDay?'active':''} ${done?'is-complete':''}" data-day="${d.number}" aria-label="${escapeHtml((d.name||'Día '+d.number)+(done?', completado':''))}"><b>${escapeHtml(d.name||'Día '+d.number)}</b><small>${d.exercises.filter(completed).length}/${d.exercises.length} completos</small>${done?'<span class="obs-day-done-mark" aria-hidden="true">✓</span>':''}</button>`}).join('');$('dayTitle').textContent=day().name||'Día '+currentDay;renderDayOverview();const es=day().exercises;$('progress').style.width=(es.length?100*es.filter(completed).length/es.length:0)+'%';$('summary').textContent=`${es.filter(completed).length} de ${es.length} ejercicios · ${es.reduce((a,e)=>a+e.sets.filter(s=>s.reps!==null).length,0)} series registradas`;$('cards').innerHTML=es.length?es.map((e,i)=>{planOf(e);const base=e.sets[0]?.kg??(e.unilateral?planOf(e).sets[0]?.kg:null)??null;const rirs=e.sets.flatMap(s=>e.unilateral?[s.sides?.left?.rir,s.sides?.right?.rir]:[s.rir]).filter(v=>v!==null&&v!==undefined);const rir=rirs.length?rirs.reduce((a,v)=>rirs.filter(x=>x===v).length>rirs.filter(x=>x===a).length?v:a,rirs[0]):null;return `<details class="card ${completed(e)?'complete':''}" data-id="${escapeHtml(e.id)}"><summary><span class="count">${completed(e)?'✓':i+1}</span><div class="title"><b>${escapeHtml(e.name)}</b><small>${escapeHtml(summary(e))}</small>${compactDetails(e)}</div><span class="muted">⌄</span></summary><div class="body">${planMarkup(e)}<div class="common-fields"><label>Peso general (kg)<input data-common="kg" type="number" min="0" max="1000" step="any" inputmode="decimal" placeholder="Ej. 60" value="${base??''}"></label><label>${effortLabel()} general<input data-common="rir" type="number" ${effortRange()} step="0.5" inputmode="decimal" placeholder="${effortScale()==='rpe'?'Ej. 9':'Ej. 1'}" value="${shownEffort(rir)??''}"></label></div>${e.unilateral?'<p class="unilateral-tip">Completá una sola vez las reps por serie: se registran para izquierda y derecha. Solo tocá «Cambiar un lado» si fueron diferentes.</p>':''}<div class="sets-header"><span>Nº</span><span>REPS</span><span></span><span></span></div><div class="setrows">${e.sets.map((set,j)=>setHTML(set,j,base,rir,!!e.unilateral)).join('')}</div><div class="actions"><button type="button" class="button small goal-fill" data-action="fill-goal" title="Completa peso y repeticiones según el objetivo, sin cargar el esfuerzo ni guardar">✓ Cargar objetivo</button><button class="button small" data-action="add-set">+ Serie</button><button class="button small" data-action="history">Historial</button><button class="button small danger" data-action="delete-exercise">Eliminar ejercicio</button></div><label>Notas del ejercicio<textarea data-notes maxlength="5000" placeholder="Cómo te sentiste, cambio de máquina, molestias, técnica…">${escapeHtml(e.notes)}</textarea></label><div class="actions"><button class="button primary small" data-action="save">Guardar registro ✓</button></div><div class="status">${e.updated?'Guardado · '+new Date(e.updated).toLocaleString('es-AR'):'Pendiente de guardar'}</div></div></details>`}).join(''):'<div class="blank">Todavía no hay ejercicios en este día. Tocá «+ Ejercicio» para empezar.</div>'}
+function render(){if($('effortScale'))$('effortScale').value=effortScale();model.weeks.sort((a,b)=>a.number-b.number);$('week').innerHTML=model.weeks.map(w=>`<option value="${w.number}">Semana ${w.number}</option>`).join('');$('week').value=currentWeek;$('bigWeek').textContent=String(currentWeek).padStart(2,'0');$('days').innerHTML=week().days.map(d=>{const done=d.exercises.length>0&&d.exercises.every(completed);return `<button class="day ${d.number===currentDay?'active':''} ${done?'is-complete':''}" data-day="${d.number}" aria-label="${escapeHtml((d.name||'Día '+d.number)+(done?', completado':''))}"><b>${escapeHtml(d.name||'Día '+d.number)}</b><small>${d.exercises.filter(completed).length}/${d.exercises.length} completos</small>${done?'<span class="obs-day-done-mark" aria-hidden="true">✓</span>':''}</button>`}).join('');$('dayTitle').textContent=day().name||'Día '+currentDay;renderDayOverview();const es=day().exercises;$('progress').style.width=(es.length?100*es.filter(completed).length/es.length:0)+'%';$('summary').textContent=`${es.filter(completed).length} de ${es.length} ejercicios · ${es.reduce((a,e)=>a+e.sets.filter(s=>s.reps!==null).length,0)} series registradas`;$('cards').innerHTML=es.length?es.map((e,i)=>{planOf(e);const base=e.sets[0]?.kg??(e.unilateral?planOf(e).sets[0]?.kg:null)??null;const rirs=e.sets.flatMap(s=>e.unilateral?[s.sides?.left?.rir,s.sides?.right?.rir]:[s.rir]).filter(v=>v!==null&&v!==undefined);const rir=rirs.length?rirs.reduce((a,v)=>rirs.filter(x=>x===v).length>rirs.filter(x=>x===a).length?v:a,rirs[0]):null;return `<details class="card ${completed(e)?'complete':''}" data-id="${escapeHtml(e.id)}"><summary><span class="count">${completed(e)?'✓':i+1}</span><div class="title"><b>${escapeHtml(e.name)}</b><small>${escapeHtml(summary(e))}</small>${compactDetails(e)}</div><span class="muted">⌄</span></summary><div class="body">${planMarkup(e)}<div class="common-fields"><label>Peso general (kg)<input data-common="kg" type="number" min="0" max="1000" step="any" inputmode="decimal" placeholder="Ej. 60" value="${base??''}"></label><label>${effortLabel()} general<input data-common="rir" type="number" ${effortRange()} step="0.5" inputmode="decimal" placeholder="${effortScale()==='rpe'?'Ej. 9':'Ej. 1'}" value="${shownEffort(rir)??''}"></label></div>${e.unilateral?'<p class="unilateral-tip">Completá una sola vez las reps por serie: se registran para izquierda y derecha. Solo tocá «Cambiar un lado» si fueron diferentes.</p>':''}<div class="sets-header"><span>Nº</span><span>REPS</span><span></span><span></span></div><div class="setrows">${e.sets.map((set,j)=>setHTML(set,j,base,rir,!!e.unilateral)).join('')}</div><div class="actions"><button type="button" class="button small goal-fill" data-action="fill-goal" title="Completa peso y repeticiones según el objetivo, sin cargar el esfuerzo ni guardar">✓ Cargar objetivo</button><button class="button small" data-action="add-set">+ Serie</button><button class="button small" data-action="history">Historial</button><button class="button small" data-action="change-exercise">✎ Nombre / reemplazar</button><button class="button small danger" data-action="delete-exercise">Eliminar ejercicio</button></div><label>Notas del ejercicio<textarea data-notes maxlength="5000" placeholder="Cómo te sentiste, cambio de máquina, molestias, técnica…">${escapeHtml(e.notes)}</textarea></label><div class="actions"><button class="button primary small" data-action="save">Guardar registro ✓</button></div><div class="status">${e.updated?'Guardado · '+new Date(e.updated).toLocaleString('es-AR'):'Pendiente de guardar'}</div></div></details>`}).join(''):'<div class="blank">Todavía no hay ejercicios en este día. Tocá «+ Ejercicio» para empezar.</div>'}
 function setHTML(s,j,base,baseRir=null,unilateral=false){
  if(unilateral){
   const l=s.sides?.left||{},r=s.sides?.right||{};
@@ -460,6 +460,39 @@ if(a==='toggle-adjust'){const extra=b.closest('.set-row').querySelector('.set-ex
  if(!url||!/^https:\/\//i.test(url)){alert('El ejercicio no tiene un enlace de video válido.');return;}
  if(typeof window.obsidianaOpenExternal==='function')await window.obsidianaOpenExternal(url);
  else window.open(url,'_blank','noopener,noreferrer');
+ return;
+}
+if(a==='change-exercise'){
+ if(!guardDirty())return;
+ const oldName=e.name;
+ modal('Editar ejercicio',`<p class="muted">Si es el mismo ejercicio, cambiá solo el nombre y conservá su progresión. Si es otro movimiento, creá un ejercicio nuevo para no mezclar historiales.</p><label>Nombre del ejercicio<input id="obsExerciseNewName" type="text" maxlength="150" value="${escapeHtml(oldName)}" placeholder="Ej. Peso muerto sumo" style="width:100%"></label><p class="obs-import-impact">«Renombrar» conserva el historial. «Es otro ejercicio» crea una identidad nueva y deja el peso por definir.</p><div class="obs-receive-actions"><button class="button primary small" id="obsRenameSame">Renombrar (mismo ejercicio)</button><button class="button small" id="obsReplaceDifferent">Es otro ejercicio</button></div>`);
+ const nameInput=$('obsExerciseNewName');
+ const cleanName=()=>{const n=nameInput.value.trim();if(!n||n.length>150)throw Error('Escribí un nombre válido (máximo 150 caracteres).');return n};
+ const refreshCard=()=>{render();const el=[...document.querySelectorAll('.card')].find(x=>x.dataset.id===e.id);if(el)el.open=true};
+ $('obsRenameSame').onclick=async()=>{try{
+  const n=cleanName();if(n===oldName){$('overlay').classList.remove('open');return}
+  if(!confirm(`¿Renombrar «${oldName}» como «${n}»?\n\nEs el mismo movimiento y conservará su historial.`))return;
+  const previous=e.name;e.name=n;
+  try{await persist();$('overlay').classList.remove('open');refreshCard()}catch(error){e.name=previous;throw error}
+ }catch(error){alert('No se pudo cambiar el nombre: '+error.message)}};
+ $('obsReplaceDifferent').onclick=async()=>{try{
+  const n=cleanName();if(n===oldName){alert('Para reemplazar un ejercicio elegí un nombre diferente.');return}
+  const d=day(),at=d.exercises.findIndex(x=>x.id===e.id);
+  if(at<0)throw Error('El ejercicio ya no está en este día.');
+  const hasActivity=ObsidianaSafeImport.activity(e);
+  if(hasActivity&&d.exercises.length>=200)throw Error('El día ya tiene 200 ejercicios; no podemos conservar el anterior y añadir el nuevo.');
+  const promptMessage=hasActivity
+   ? `«${oldName}» ya tiene registros.\n\nPara protegerlos, lo dejaremos en este día y agregaremos «${n}» justo después, con peso por definir. ¿Continuar?`
+   : `¿Reemplazar «${oldName}» por «${n}» solo en este día?\n\nEl historial del ejercicio anterior en otras semanas queda intacto. El nuevo empieza sin pesos ni registros.`;
+  if(!confirm(promptMessage))return;
+  const p=structuredClone(planOf(e));p.sets=p.sets.map(s=>({...s,kg:null,sides:s.sides?Object.fromEntries(Object.entries(s.sides).map(([k,v])=>[k,{...v,kg:null}])):undefined}));
+  p.reason='Ejercicio nuevo: verificá pesos, series y técnica antes de entrenar';p.volumeCandidate=false;
+  const existing=model.weeks.flatMap(w=>w.days.flatMap(x=>x.exercises)).find(x=>x.name.trim().toLocaleLowerCase('es')===n.toLocaleLowerCase('es')&&x.exerciseId!==e.exerciseId);
+  const fresh={id:uid(),exerciseId:existing?.exerciseId||uid(),name:n,videoUrl:existing?.videoUrl||'',unilateral:!!e.unilateral,plan:p,sets:p.sets.map(()=>e.unilateral?{kg:null,reps:null,rir:null,sides:{left:{kg:null,reps:null,rir:null},right:{kg:null,reps:null,rir:null}}}:{kg:null,reps:null,rir:null}),notes:'',updated:null};
+  const original=d.exercises.slice();if(hasActivity)d.exercises.splice(at+1,0,fresh);else d.exercises.splice(at,1,fresh);
+  try{await persist();$('overlay').classList.remove('open');render();const el=[...document.querySelectorAll('.card')].find(x=>x.dataset.id===fresh.id);if(el)el.open=true}
+  catch(error){d.exercises=original;throw error}
+ }catch(error){alert('No se pudo reemplazar: '+error.message)}};
  return;
 }
 if(a==='edit-video'){
@@ -725,6 +758,43 @@ $('export').onclick=async()=>{
   alert('No se pudo crear o compartir el respaldo: '+(err?.message||String(err)));
  }finally{button.disabled=false}
 };$('import').onclick=()=>{if(guardDirty())$('importFile').click()};$('importFile').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{if(f.size>10*1024*1024)throw Error('Archivo demasiado grande.');const obj=JSON.parse(await f.text());validate(obj);if(!confirm('¿Reemplazar todos los datos locales con este respaldo? Exportá una copia primero.'))return;model=obj;currentWeek=model.weeks[0].number;currentDay=model.weeks[0].days[0].number;await persist();render();alert('Respaldo importado.')}catch(err){alert('No se pudo importar: '+err.message)}finally{ev.target.value=''}};
+// Ordenar ejercicios sin cambiar IDs, objetivos ni registros.
+(function setupExerciseOrder(){
+ const anchor=$('addExercise');if(!anchor||$('orderExercises'))return;
+ const button=document.createElement('button');button.id='orderExercises';button.type='button';button.className='button small';button.textContent='☷ Ordenar';button.title='Cambiar el orden de ejercicios del día';anchor.before(button);
+ button.onclick=()=>{
+  if(!guardDirty())return;
+  const current=day();if(current.exercises.length<2){alert('Necesitás al menos dos ejercicios para ordenarlos.');return}
+  const initialWeek=currentWeek,initialDay=currentDay;
+  let order=current.exercises.map(e=>e.id);
+  const draw=()=>{
+   const byId=new Map(current.exercises.map(e=>[e.id,e]));
+   modal('Ordenar ejercicios · '+(current.name||'Día '+current.number),`<p class="obs-order-hint">Arrastrá desde la manija o usá las flechas. Los pesos, las series y el historial no cambian hasta que guardes.</p><div id="obsOrderList">${order.map((id,i)=>`<div class="obs-order-row" data-order-position="${i}" data-order-id="${escapeHtml(id)}"><span class="obs-order-grip" data-drag="${i}" role="button" aria-label="Arrastrar ${escapeHtml(byId.get(id)?.name||'ejercicio')}" title="Mantené presionado y arrastrá">⠿</span><b class="obs-order-name">${i+1}. ${escapeHtml(byId.get(id)?.name||'Ejercicio')}</b><button type="button" class="button small" data-move="up" data-position="${i}" aria-label="Subir ${escapeHtml(byId.get(id)?.name||'ejercicio')}" ${i===0?'disabled':''}>↑</button><button type="button" class="button small" data-move="down" data-position="${i}" aria-label="Bajar ${escapeHtml(byId.get(id)?.name||'ejercicio')}" ${i===order.length-1?'disabled':''}>↓</button></div>`).join('')}</div><div class="obs-receive-actions"><button class="button primary" type="button" id="obsOrderSave">Guardar orden</button><button type="button" class="button small" id="obsOrderCancel">Cancelar</button></div>`);
+   $('obsOrderList').onclick=event=>{const el=event.target.closest('[data-move]');if(!el)return;const from=Number(el.dataset.position),to=from+(el.dataset.move==='up'?-1:1);if(to<0||to>=order.length)return;[order[from],order[to]]=[order[to],order[from]];draw()};
+   // Arrastre táctil con manija, y botones ↑/↓ como alternativa fiable y accesible.
+   const list=$('obsOrderList');
+   list.querySelectorAll('[data-drag]').forEach(handle=>{
+    let from=null,to=null;
+    const highlight=()=>list.querySelectorAll('.obs-order-drop-target').forEach(x=>x.classList.remove('obs-order-drop-target'));
+    handle.onpointerdown=event=>{if(event.button!==0)return;from=Number(handle.dataset.drag);to=from;handle.setPointerCapture?.(event.pointerId);handle.closest('.obs-order-row')?.classList.add('obs-order-dragging')};
+    handle.onpointermove=event=>{if(from===null)return;highlight();const row=document.elementFromPoint(event.clientX,event.clientY)?.closest('.obs-order-row');if(!row||!list.contains(row))return;to=Number(row.dataset.orderPosition);row.classList.add('obs-order-drop-target')};
+    handle.onpointerup=event=>{if(from===null)return;highlight();const old=from,next=to;from=null;to=null;handle.closest('.obs-order-row')?.classList.remove('obs-order-dragging');if(next!==null&&next!==old&&next>=0&&next<order.length){const [id]=order.splice(old,1);order.splice(next,0,id);draw()}};
+    handle.onpointercancel=()=>{highlight();from=null;to=null;handle.closest('.obs-order-row')?.classList.remove('obs-order-dragging')};
+   });
+   $('obsOrderCancel').onclick=()=>{$('overlay').classList.remove('open')};
+   $('obsOrderSave').onclick=async()=>{
+    const btn=$('obsOrderSave');btn.disabled=true;
+    const d=day();if(initialWeek!==currentWeek||initialDay!==currentDay){alert('Cambió el día. Volvé a abrir Ordenar.');return}
+    const prior=d.exercises.slice();const map=new Map(prior.map(e=>[e.id,e]));
+    if(map.size!==order.length||order.some(id=>!map.has(id))){alert('La rutina cambió. Volvé a abrir Ordenar.');return}
+    d.exercises=order.map(id=>map.get(id));
+    try{await persist();$('overlay').classList.remove('open');render()}
+    catch(e){d.exercises=prior;btn.disabled=false;alert('No se pudo guardar el orden: '+e.message)}
+   };
+  };
+  draw();
+ };
+})();
 $('closeModal').onclick=()=>$('overlay').classList.remove('open');$('overlay').onclick=ev=>{if(ev.target===$('overlay'))$('overlay').classList.remove('open')};
 // Temporizador: dos notas breves al completar el descanso.
 // Inicializar el audio al tocar "Iniciar" evita el bloqueo de reproducción

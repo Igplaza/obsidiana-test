@@ -3,11 +3,19 @@
 const shareState={pending:null};
 function shareEncode(v){const bytes=new TextEncoder().encode(JSON.stringify(v));let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function shareDecode(s){if(!/^[A-Za-z0-9_-]{1,160000}$/.test(s))throw Error('Enlace inválido o demasiado grande');const bin=atob(s.replace(/-/g,'+').replace(/_/g,'/'));const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}
-function shareValid(v){if(!v||v.app!=='obsidiana'||v.v!==1||!['plan','results'].includes(v.type)||typeof v.student!=='string'||v.student.length>80||!Array.isArray(v.days)||v.days.length>31)throw Error('Formato no compatible');let count=0;for(const d of v.days){if(typeof d.name!=='string'||d.name.length>60||!Array.isArray(d.exercises)||d.exercises.length>200)throw Error('Día inválido');for(const e of d.exercises){count++;if(count>1200||typeof e.name!=='string'||e.name.length>150||!Array.isArray(e.sets)||e.sets.length>30||typeof e.exerciseId!=='string'||e.exerciseId.length>100)throw Error('Ejercicios inválidos');if(e.videoUrl!==undefined&&(typeof e.videoUrl!=='string'||e.videoUrl.length>2048||(e.videoUrl&&!/^https:\/\//i.test(e.videoUrl))))throw Error('Video inválido');for(const s of e.sets){for(const k of ['kg','reps','rir'])if(s[k]!==undefined&&s[k]!==null&&(!Number.isFinite(s[k])||s[k]<0||s[k]>1000))throw Error('Valores inválidos');for(const side of ['left','right'])for(const k of ['kg','reps','rir']){const v=s.sides?.[side]?.[k];if(v!==undefined&&v!==null&&(!Number.isFinite(v)||v<0||v>1000))throw Error('Datos de izquierda/derecha inválidos')}}}}if(JSON.stringify(v).length>120000)throw Error('Datos demasiado grandes')}
+function shareValid(v){return ObsidianaSafeImport.validate(v)}
 function shareStudent(){let n=(model.shareStudent||'').trim();if(!n){n=prompt('Tu nombre (para identificar los resultados):','')?.trim()||'';if(!n)return null;if(n.length>80){alert('Máximo 80 caracteres');return null}model.shareStudent=n;persist().catch(console.error)}return n}
-function shareDays(scope,type){const w=week(),ds=scope==='day'?[day()]:w.days;return ds.map(d=>({name:d.name||'Día '+d.number,number:d.number,exercises:d.exercises.map(e=>{const p=planOf(e);return {exerciseId:e.exerciseId,name:e.name,videoUrl:e.videoUrl||'',unilateral:!!e.unilateral,plan:{sets:p.sets.map(s=>structuredClone(s)),min:p.min,max:p.max,rir:p.rir,increment:p.increment??null},sets:type==='results'?e.sets.map(s=>structuredClone(s)):[],notes:type==='results'?(e.notes||''):'',updated:type==='results'?e.updated:null}})}))}
-function showShareLink(payload){shareValid(payload);const link=location.origin+location.pathname+'#obs-share='+shareEncode(payload);const tooLong=link.length>12000;modal('Enviar · '+(payload.type==='plan'?'Planificación':'Resultados'),`<p>Copiá el enlace y envialo por WhatsApp. La otra persona deberá abrirlo con Obsidiana.</p><input class="share-input" id="outShareLink" readonly value="${escapeHtml(link)}"><div class="share-actions"><button class="button primary small" id="copyShareLink">Copiar enlace</button><button class="button small" id="downloadShareFile">Descargar archivo alternativo</button></div><p class="share-warning">${tooLong?'El enlace es largo y podría fallar. Para este caso conviene compartir el archivo alternativo.':'Importación con vista previa y confirmación.'}</p><p class="muted">El enlace contiene datos legibles para quien lo reciba. No incluyas información privada o médica.</p>`);window._outShare={link,payload};}
-async function doShare(scope){if(!guardDirty())return;const student=shareStudent();if(!student)return;const selected=activeWorkspace();const isTrainer=!!selected;const type=isTrainer?'plan':'results';const studentName=isTrainer?selected:student;const obj={app:'obsidiana',v:1,type,scope,student:studentName,week:currentWeek,from:student,created:new Date().toISOString(),days:shareDays(scope,type),id:uid()};showShareLink(obj)}
+function shareDays(scope,type){const w=week(),ds=scope==='day'?[day()]:w.days;return ds.map(d=>({name:d.name||'Día '+d.number,number:d.number,exercises:d.exercises.map(e=>{const p=planOf(e);return {exerciseId:e.exerciseId,name:e.name,videoUrl:e.videoUrl||'',unilateral:!!e.unilateral,plan:{sets:p.sets.map(s=>structuredClone(s)),min:p.min,max:p.max,rir:p.rir,increment:p.increment??null,volumeEnabled:p.volumeEnabled!==false},sets:type==='results'?e.sets.map(s=>structuredClone(s)):[],notes:type==='results'?(e.notes||''):'',updated:type==='results'?e.updated:null}})}))}
+function showShareLink(payload){
+ shareValid(payload);
+ const native=!!window.Capacitor?.isNativePlatform?.();
+ const link=native?'':location.origin+location.pathname+'#obs-share='+shareEncode(payload);
+ const tooLong=link.length>12000;
+ const linkMarkup=native?'':`<div class="share-box"><p>También podés enviar este enlace por WhatsApp (se abrirá en la versión web).</p><input class="share-input" id="outShareLink" readonly value="${escapeHtml(link)}"><button class="button small" id="copyShareLink">Copiar enlace</button></div>`;
+ modal('Enviar · '+(payload.type==='plan'?'Planificación':'Resultados'),`<p>${native?'En Android, el enlace local no funciona en otro teléfono. Compartí el archivo de rutina o usá «Compartir con cuenta» si están vinculados.':'Compartí el archivo o el enlace. La otra persona podrá previsualizarlo antes de importar.'}</p>${linkMarkup}<div class="share-actions"><button class="button primary" id="downloadShareFile">${native?'Compartir archivo de rutina':'Descargar archivo de rutina'}</button></div>${tooLong?'<p class="share-warning">El enlace es largo. Es más confiable enviar el archivo.</p>':''}<p class="muted">El archivo contiene la planificación o resultados que seleccionaste. Compartilo solo con la persona correspondiente.</p>`);
+ window._outShare={link,payload};
+}
+async function doShare(scope){if(!guardDirty())return;const student=shareStudent();if(!student)return;const selected=activeWorkspace();const isTrainer=!!selected;const type=isTrainer?'plan':'results';const studentName=isTrainer?selected:student;const obj={app:'obsidiana',v:2,type,scope,student:studentName,week:currentWeek,from:student,created:new Date().toISOString(),days:shareDays(scope,type),id:uid()};showShareLink(obj)}
 // Espacios separados: los entrenamientos personales nunca se mezclan con los de un alumno.
 function studentWorkspace(name){model.coachWorkspaces??={};return model.coachWorkspaces[name]??={weeks:[{number:1,kind:'normal',days:[{number:1,name:'Día 1',exercises:[]}]}],week:1,effortScale:'rir'};}
 function activeWorkspace(){return model.coachWorkspaceActive||'';}
@@ -31,11 +39,11 @@ function updateWorkspaceBar(){const bar=$('workspaceBar'),label=$('workspaceLabe
  const name=activeWorkspace();bar.classList.toggle('coach-active',!!name);label.textContent=name?'Entrenamiento de '+name:'Mi entrenamiento personal';back.hidden=!name;
 }
 function resultsToWeek(p){
- return {number:0,kind:'normal',sourceShareId:p.id,sourceStudent:p.student,days:p.days.map((d,i)=>({
-  number:i+1,name:d.name||'Día '+(i+1),exercises:d.exercises.map(e=>({
+ return {number:0,kind:'normal',receivedOnly:true,sourceWeek:Number(p.week),sourceShareId:p.id,sourceShareIds:[p.id],sourceStudent:p.student,days:p.days.map((d,i)=>({
+  number:d.number||i+1,name:d.name||'Día '+(d.number||i+1),exercises:d.exercises.map(e=>({
    id:uid(),exerciseId:e.exerciseId||uid(),name:e.name,videoUrl:e.videoUrl||'',unilateral:!!e.unilateral,
-   plan:{sets:(e.plan?.sets||e.sets).map(x=>structuredClone(x)),min:e.plan?.min??8,max:e.plan?.max??12,rir:e.plan?.rir??1,increment:e.plan?.increment??null,reason:'Resultados importados del alumno'},
-   sets:e.sets.map(x=>structuredClone(x)),notes:e.notes||'',updated:e.updated||p.created||new Date().toISOString()
+   plan:{sets:(e.plan?.sets||e.sets).map(x=>structuredClone(x)),min:e.plan?.min??8,max:e.plan?.max??12,rir:e.plan?.rir??1,increment:e.plan?.increment??null,volumeEnabled:e.plan?.volumeEnabled!==false,reason:'Resultados importados del alumno'},
+   sets:e.sets.map(x=>structuredClone(x)),notes:e.notes||'',updated:e.updated||null
   }))
  }))};
 }
@@ -43,18 +51,32 @@ async function openStudentResult(index,resultId){
  const st=coachData()[index];if(!st)return;
  const p=(st.received||[]).find(x=>x.id===resultId);if(!p)return;
  if(!await enterWorkspace(st.name))return;
- let target=model.weeks.find(w=>w.sourceShareId===p.id);
- if(!target){
-  target=resultsToWeek(p);
-  if(!target.days.length)throw Error('El envío no contiene días');
-  if(model.weeks.length===1 && model.weeks[0].days.every(d=>!d.exercises.length) && !model.weeks[0].sourceShareId){model.weeks=[];}
-  target.number=Math.max(0,...model.weeks.map(w=>w.number))+1;
-  model.weeks.push(target);
- }
- currentWeek=target.number;currentDay=target.days[0].number;
- await persist();$('overlay').classList.remove('open');render();updateWorkspaceBar();
- window.scrollTo({top:0,behavior:'smooth'});
+ const snapshot=structuredClone(model),oldWeek=currentWeek,oldDay=currentDay;
+ try{
+  let target=model.weeks.find(w=>w.sourceShareId===p.id||(w.sourceShareIds||[]).includes(p.id));
+  if(!target){
+   const incoming=resultsToWeek(p);incoming.sourceStudent=st.name;
+   if(!incoming.days.length)throw Error('El envío no contiene días');
+   // Agrupar distintos dias de una misma semana original en una sola vista.
+   // Si el dia ya existe, guardar la nueva revision en otra semana, sin pisar resultados anteriores.
+   target=model.weeks.find(w=>w.receivedOnly===true&&w.sourceStudent===st.name&&w.sourceWeek===Number(p.week)&&incoming.days.every(d=>!w.days.some(old=>old.number===d.number))&&w.days.length+incoming.days.length<=31);
+   if(target){
+    target.days.push(...incoming.days);
+    target.days.sort((a,b)=>a.number-b.number);
+    target.sourceShareIds=[...new Set([...(target.sourceShareIds||[target.sourceShareId]),p.id])];
+   }else{
+    if(model.weeks.length===1&&model.weeks[0].days.every(d=>!d.exercises.length)&&!model.weeks[0].sourceShareId)model.weeks=[];
+    if(model.weeks.length>=500)throw Error('No hay espacio para otra semana de resultados');
+    incoming.number=Math.max(0,...model.weeks.map(w=>w.number))+1;
+    model.weeks.push(incoming);target=incoming;
+   }
+  }
+  currentWeek=target.number;currentDay=p.days[0]?.number||target.days[0].number;
+  await persist();$('overlay').classList.remove('open');render();updateWorkspaceBar();
+  window.scrollTo({top:0,behavior:'smooth'});
+ }catch(error){model=snapshot;currentWeek=oldWeek;currentDay=oldDay;throw error}
 }
+
 function coachData(){if(typeof model==='undefined'||!model||!Array.isArray(model.weeks))throw Error('Obsidiana todavía está cargando los datos. Cerrá la ventana y reintentá.');if(!Array.isArray(model.coachStudents))model.coachStudents=[];return model.coachStudents}
 function coachView(){
  const rows=coachData();
@@ -76,19 +98,30 @@ function coachResults(index){
  modal('Resultados · '+s.name,`<div class="portal-intro"><span class="portal-tag">SEGUIMIENTO DEL ALUMNO</span><p>Los envíos recibidos se guardan en esta ficha. Abrí uno para trabajar con sus ejercicios y progresar la semana.</p><button class="button small" id="coachBack">← Mis alumnos</button></div>${content||'<div class="portal-empty">Todavía no recibiste resultados de este alumno.</div>'}`);
 }
 
-function previewIncoming(p){
- shareValid(p);shareState.pending=p;
+function previewIncoming(p,context=null){
+ shareValid(p);shareState.pending=p;shareState.context=context;
  const results=p.type==='results';
  const students=coachData();
- const match=students.findIndex(x=>x.name.trim().toLocaleLowerCase()===p.student.trim().toLocaleLowerCase());
- const assignment=results?`<div class="share-box"><label for="incomingStudent"><b>Asignar resultados a:</b></label><select id="incomingStudent" class="share-student-select"><option value="" ${match<0?'selected':''} disabled>Elegí un alumno existente</option>${students.map((s,i)=>`<option value="${i}" ${i===match?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}<option value="new">+ Crear alumno nuevo…</option></select><p class="muted">El envío dice «${escapeHtml(p.student)}», pero vos elegís a qué ficha se incorpora. No se creará otro alumno automáticamente.</p></div>`:'';
- modal('Vista previa de '+(results?'resultados':'planificación'),`<div class="portal-intro"><span class="portal-tag">${results?'RESULTADOS RECIBIDOS':'PLANIFICACIÓN RECIBIDA'}</span><div class="incoming-title">${escapeHtml(p.student)}</div><div class="incoming-facts"><span>${p.scope==='day'?'Entrenamiento':'Semana'} ${escapeHtml(p.week)}</span><span>${p.days.length} día(s)</span><span>${p.days.reduce((a,d)=>a+d.exercises.length,0)} ejercicio(s)</span></div></div>${assignment}<p class="muted">${results?'Los resultados se guardarán en la ficha que selecciones y podrás abrirlos en la pantalla de entrenamiento.':'Se importará en la semana indicada por el entrenador. Si ya tiene ejercicios, podrás decidir cómo continuar.'}</p><button class="button primary" id="acceptShare">Importar ${results?'resultados':'planificación'}</button><button class="button small" id="discardShare">Cancelar</button>`);
+ const indexByName=students.findIndex(x=>x.name.trim().toLocaleLowerCase()===p.student.trim().toLocaleLowerCase());
+ const match=context?.linkId?students.findIndex(s=>s.onlineLinkId===context.linkId):indexByName;
+ const linkedResults=results&&!!context?.linkId;
+ const assignment=results?`<div class="share-box"><label for="incomingStudent"><b>Guardar resultados en:</b></label><select id="incomingStudent" class="share-student-select" ${linkedResults?'disabled':''}><option value="" ${match<0?'selected':''} disabled>Elegí un alumno existente</option>${students.map((s,i)=>`<option value="${i}" ${i===match?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}${linkedResults?'':'<option value="new">+ Crear alumno nuevo…</option>'}</select><p class="muted">${linkedResults?'Identidad verificada por la cuenta vinculada. No se permite asignar el envío a otra ficha.':'Elegí la ficha correcta antes de confirmar. El nombre del envío no demuestra identidad.'}</p></div>`:'';
+ const days=p.days.map(d=>`<section class="obs-receive-day"><strong>${escapeHtml(d.name||'Día '+d.number)} <small>· Día ${d.number}</small></strong><div>${d.exercises.length} ejercicios · ${d.exercises.reduce((a,e)=>a+(e.plan?.sets?.length||e.sets.length),0)} series</div><p>${d.exercises.map(e=>escapeHtml(e.name)).join(' · ')||'Sin ejercicios'}</p></section>`).join('');
+ const existing=model.weeks.find(w=>w.number===Number(p.week));
+ const hasExercises=existing?.days?.some(d=>d.exercises.length)>0;
+ const modeOptions=results?'':`<div class="obs-import-choice"><label for="incomingMode"><b>¿Cómo querés aplicarlo?</b></label><select id="incomingMode"><option value="merge">Aplicar en semana ${Number(p.week)} sin borrar registros</option><option value="new">Crear una semana nueva y conservar la anterior</option></select><p class="muted">${hasExercises?'Esta semana ya tiene ejercicios. La importación segura conserva todos los datos realizados y los días no incluidos.':'Solo se incorporarán los días recibidos; los otros días quedan como están.'}</p><p class="obs-import-impact" id="incomingImpact" role="status"></p></div>`;
+ modal('Revisar '+(results?'resultados recibidos':'planificación recibida'),`<div class="portal-intro"><span class="portal-tag">${results?'RESULTADOS RECIBIDOS':'PLANIFICACIÓN RECIBIDA'}</span><div class="incoming-title">${escapeHtml(p.student)}</div><div class="incoming-facts"><span>Semana ${escapeHtml(p.week)}</span><span>${p.scope==='day'?'Un día':'Semana completa'}</span><span>${p.days.length} día(s)</span></div></div>${assignment}<div class="obs-receive-days">${days}</div>${modeOptions}<div class="obs-receive-actions"><button class="button primary" id="acceptShare">${results?'Guardar resultados':'Aplicar planificación segura'}</button><button class="button small" id="discardShare">Cancelar</button></div>`);
+ if(!results){const select=$('incomingMode');const refresh=()=>{const box=$('incomingImpact');try{const out=ObsidianaSafeImport.apply(model.weeks,p,select.value);const st=out.stats;box.textContent=`Semana ${st.week} · ${st.updated} objetivos actualizados · ${st.added} ejercicios nuevos · ${st.preserved} ejercicios con datos conservados · ${st.kept} ejercicios anteriores mantenidos.${st.separated?` ${st.separated} cambios de nombre tratados como ejercicios distintos.`:''} No se eliminarán registros.`;}catch(e){box.textContent='Revisar: '+e.message;}};select.onchange=refresh;refresh();}
+ if(linkedResults&&match<0){const button=$('acceptShare');button.disabled=true;const warning=document.createElement('p');warning.className='obs-import-impact';warning.textContent='Este envío corresponde a una vinculación que no está asociada a una ficha local. Primero vinculá o recuperá la ficha desde Mis alumnos.';button.before(warning);}
 }
+
 async function acceptIncoming(){
  const p=shareState.pending;if(!p)return;shareValid(p);
+ if(document.querySelector('[data-dirty="1"]')){alert('Tenés cambios de ejercicios sin guardar. Guardalos antes de importar una rutina para no perder el borrador.');return;}
  if(p.type==='results'){
   const selection=$('incomingStudent')?.value;
   if(selection===undefined||selection===''){alert('Primero elegí a qué alumno corresponden los resultados.');return}
+  if(shareState.context?.linkId){const linked=coachData().findIndex(x=>x.onlineLinkId===shareState.context.linkId);if(linked<0||String(linked)!==String(selection))throw Error('El envío online no coincide con la ficha vinculada. Revisá Mis alumnos.');}
   let s,idx;
   if(selection==='new'){
    const n=prompt('Nombre de la nueva ficha:',p.student)?.trim();
@@ -106,43 +139,30 @@ async function acceptIncoming(){
   s.received??=[];s.received.push(p);
   await persist();$('overlay').classList.remove('open');await openStudentResult(idx,p.id);
  }else{
-  // Importar en la semana indicada por el entrenador; reutilizar semanas iniciales vacías.
-  const requested=Number(p.week);
-  if(!Number.isSafeInteger(requested)||requested<1||requested>500)throw Error('El enlace no indica una semana válida');
-  const already=model.weeks.find(w=>w.sourceShareId===p.id);
-  if(already){currentWeek=already.number;currentDay=already.days[0].number;$('overlay').classList.remove('open');render();alert('Esta planificación ya estaba importada en la Semana '+currentWeek);return;}
-  let next=requested;
-  const target=model.weeks.find(w=>w.number===requested);
-  const emptyWeek=w=>w&&w.days.every(d=>d.exercises.length===0)&&!w.sourceShareId;
-  if(target&&!emptyWeek(target)){
-   const replace=confirm('La Semana '+requested+' ya tiene ejercicios.\n\nAceptar: reemplazar esa semana.\nCancelar: elegir otra semana sin borrar datos.');
-   if(!replace){
-    const answer=prompt('¿En qué número de semana querés importar esta planificación?',String(Math.max(...model.weeks.map(w=>w.number))+1));
-    if(answer===null)return;
-    next=Number(answer);
-    if(!Number.isSafeInteger(next)||next<1||next>500)throw Error('Número de semana inválido');
-    const other=model.weeks.find(w=>w.number===next);
-    if(other&&!emptyWeek(other))throw Error('La Semana '+next+' ya tiene entrenamientos. Elegí otra semana.');
-   }
-  }
-  const mapped=p.days.map((d,i)=>({number:i+1,name:d.name,exercises:d.exercises.map(e=>({id:uid(),exerciseId:e.exerciseId,name:e.name,videoUrl:e.videoUrl||'',unilateral:!!e.unilateral,plan:{...e.plan,sets:e.plan.sets.map(s=>structuredClone(s)),reason:'Planificación recibida'},sets:e.plan.sets.map(()=>e.unilateral?{kg:null,reps:null,rir:null,sides:{left:{kg:null,reps:null,rir:null},right:{kg:null,reps:null,rir:null}}}:{kg:null,reps:null,rir:null}),notes:'',updated:null}))}));
-  if(!mapped.length)throw Error('La planificación no tiene días');
-  const weekData={number:next,kind:'normal',sourceShareId:p.id,days:mapped};
-  const at=model.weeks.findIndex(w=>w.number===next);
-  const previous=at>=0?model.weeks[at]:null;
-  if(at>=0)model.weeks[at]=weekData;
-  else if(model.weeks.length<500)model.weeks.push(weekData);
-  else throw Error('Máximo de semanas alcanzado');
-  const oldWeek=currentWeek,oldDay=currentDay;
-  currentWeek=next;currentDay=mapped[0].number;
-  try{await persist()}catch(error){if(at>=0)model.weeks[at]=previous;else model.weeks=model.weeks.filter(w=>w!==weekData);currentWeek=oldWeek;currentDay=oldDay;throw error}
-  $('overlay').classList.remove('open');render();alert('Planificación importada en la Semana '+next);
+  const mode=$('incomingMode')?.value||'merge';
+  // Calcular en una copia: nunca alterar semanas existentes antes de validar.
+  const output=ObsidianaSafeImport.apply(model.weeks,p,mode);
+  const st=output.stats;
+  if(!confirm(`Aplicar planificación en Semana ${st.week}?\n\n${st.updated} objetivos pendientes se actualizan.\n${st.added} ejercicios se agregan.\n${st.preserved} ejercicios con registros se conservan.\n${st.kept} ejercicios anteriores se mantienen.\n${st.separated} posibles reemplazos conservan historial separado.\n\nNo se borra ningún entrenamiento.`))return;
+  const backup=structuredClone(model),oldWeek=currentWeek,oldDay=currentDay;
+  model.weeks=output.weeks;currentWeek=st.week;currentDay=p.days[0].number;
+  try{await persist()}catch(error){model=backup;currentWeek=oldWeek;currentDay=oldDay;throw error}
+  $('overlay').classList.remove('open');render();alert(`Importación lista: Semana ${st.week}. Los registros anteriores siguen intactos.`);
+
  }
- shareState.pending=null;globalThis.history.replaceState(null,'',location.pathname+location.search);
+ shareState.pending=null;shareState.context=null;try{globalThis.history.replaceState(null,'',location.pathname+location.search)}catch(error){console.warn('No se pudo limpiar la URL de intercambio',error)}
 }
 $('shareToggle').onclick=()=>{const e=$('shareChoices');e.classList.toggle('hidden');$('shareToggle').setAttribute('aria-expanded',String(!e.classList.contains('hidden')))};
 $('shareTraining').onclick=()=>{$('shareChoices').classList.add('hidden');doShare('day')};$('shareWeek').onclick=()=>{$('shareChoices').classList.add('hidden');doShare('week')};$('coachPanel').onclick=()=>coachView();
-$('modalBody').addEventListener('click',async ev=>{const t=ev.target;try{if(t.id==='copyShareLink'){await navigator.clipboard.writeText(window._outShare.link);alert('Enlace copiado')}else if(t.id==='downloadShareFile'){const blob=new Blob([JSON.stringify(window._outShare.payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Obsidiana-compartir.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}else if(t.id==='coachInviteOnline'){await window.obsidianaLinking.showLinks()}else if(t.dataset.coachInvite!==undefined){await window.obsidianaLinking.inviteForStudent(Number(t.dataset.coachInvite))}else if(t.dataset.coachCancelInvite!==undefined){await window.obsidianaLinking.cancelForStudent(Number(t.dataset.coachCancelInvite))}else if(t.dataset.coachManageLink!==undefined){await window.obsidianaLinking.showLinks()}else if(t.dataset.coachUnlink!==undefined){await window.obsidianaLinking.disconnectForStudent(Number(t.dataset.coachUnlink))}else if(t.id==='addCoachStudent'){const n=prompt('Nombre del alumno:')?.trim();if(!n)return;if(n.length>80||coachData().some(x=>x.name.toLowerCase()===n.toLowerCase())){alert('Nombre inválido o repetido');return}coachData().push({name:n,received:[]});await persist();coachView()}else if(t.id==='resetCoachSelection'){await enterWorkspace('');coachView()}else if(t.dataset.coachEdit!==undefined){
+$('modalBody').addEventListener('click',async ev=>{const t=ev.target;try{if(t.id==='copyShareLink'){await navigator.clipboard.writeText(window._outShare.link);alert('Enlace copiado')}else if(t.id==='downloadShareFile'){
+ const json=JSON.stringify(window._outShare.payload,null,2);
+ if(window.Capacitor?.isNativePlatform?.()){
+  if(typeof window.obsidianaNativeExchange!=='function')throw Error('No está disponible el envío nativo. Prepará y compilá de nuevo la APK.');
+  await window.obsidianaNativeExchange(json);
+ }else{
+  const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Obsidiana-compartir.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ }
+}else if(t.id==='openShareFile'){document.getElementById('shareFilePicker')?.click()}else if(t.id==='coachInviteOnline'){await window.obsidianaLinking.showLinks()}else if(t.dataset.coachInvite!==undefined){await window.obsidianaLinking.inviteForStudent(Number(t.dataset.coachInvite))}else if(t.dataset.coachCancelInvite!==undefined){await window.obsidianaLinking.cancelForStudent(Number(t.dataset.coachCancelInvite))}else if(t.dataset.coachManageLink!==undefined){await window.obsidianaLinking.showLinks()}else if(t.dataset.coachUnlink!==undefined){await window.obsidianaLinking.disconnectForStudent(Number(t.dataset.coachUnlink))}else if(t.id==='addCoachStudent'){const n=prompt('Nombre del alumno:')?.trim();if(!n)return;if(n.length>80||coachData().some(x=>x.name.toLowerCase()===n.toLowerCase())){alert('Nombre inválido o repetido');return}coachData().push({name:n,received:[]});await persist();coachView()}else if(t.id==='resetCoachSelection'){await enterWorkspace('');coachView()}else if(t.dataset.coachEdit!==undefined){
   const idx=Number(t.dataset.coachEdit),s=coachData()[idx];if(!s)return;
   const oldName=s.name;
   const n=prompt('Nuevo nombre del alumno:',oldName)?.trim();
